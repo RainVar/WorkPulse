@@ -4,14 +4,13 @@ import {
   attendanceHistory,
   currentEmployee,
   leaveRequests,
-  reviewQueue,
   todayShift,
   upcomingShifts,
 } from './data/mockWorkpulseData'
 import { initialTodayAttendance, punchAttendance } from './services/attendanceService'
+import { buildReviewQueue } from './services/adminReviewService'
 import {
-  calculateIntegrityScore,
-  evaluateAttendanceIntegrity,
+  evaluateTodayAttendance,
   getPunchActionLabel,
 } from './services/integrityRules'
 import { formatHours, formatToday } from './utils/dateFormat'
@@ -20,8 +19,10 @@ import './App.css'
 function App() {
   const [todayAttendance, setTodayAttendance] = useState(initialTodayAttendance)
 
-  const integrityFlags = evaluateAttendanceIntegrity(todayAttendance)
-  const integrityScore = calculateIntegrityScore(todayAttendance)
+  const integrityEvaluation = evaluateTodayAttendance(todayAttendance, todayShift)
+  const integrityFlags = integrityEvaluation.flags
+  const integrityScore = integrityEvaluation.score
+  const reviewQueue = buildReviewQueue(attendanceHistory, todayShift, currentEmployee.name)
   const actionLabel = getPunchActionLabel(todayAttendance.state)
 
   const handlePunch = () => {
@@ -189,7 +190,7 @@ function App() {
                   <div>
                     <strong>{request.employeeName}</strong>
                     <span>
-                      {request.leaveType} · {request.startDate} to {request.endDate}
+                      {request.leaveType} - {request.startDate} to {request.endDate}
                     </span>
                   </div>
                   <span>{request.reason}</span>

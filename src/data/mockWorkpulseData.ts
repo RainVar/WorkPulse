@@ -3,7 +3,6 @@ import type {
   AttendanceRecord,
   Employee,
   LeaveRequest,
-  ReviewItem,
   ShiftSchedule,
 } from '../models/workpulse'
 
@@ -104,33 +103,6 @@ export const leaveRequests: LeaveRequest[] = [
     endDate: 'Jul 1',
     status: 'pending',
     reason: 'Government document renewal',
-  },
-]
-
-export const reviewQueue: ReviewItem[] = [
-  {
-    id: 'review-001',
-    employeeName: 'Nina Cruz',
-    issue: 'Missed clock-out',
-    date: 'Today',
-    severity: 'warning',
-    status: 'open',
-  },
-  {
-    id: 'review-002',
-    employeeName: 'Leo Martin',
-    issue: 'Short shift below 6 hours',
-    date: 'Jun 24',
-    severity: 'danger',
-    status: 'in-review',
-  },
-  {
-    id: 'review-003',
-    employeeName: 'Peter Abangan',
-    issue: 'Late arrival pattern',
-    date: 'Jun 23',
-    severity: 'warning',
-    status: 'open',
   },
 ]
 

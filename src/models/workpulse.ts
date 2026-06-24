@@ -54,6 +54,7 @@ export type IntegrityFlag = {
   label: string
   detail: string
   tone: IntegrityTone
+  ruleCode: string
 }
 
 export type AdminStat = {

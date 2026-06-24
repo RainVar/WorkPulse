@@ -1,60 +1,164 @@
-import type { PunchState, TodayAttendance } from '../models/workpulse'
+import type {
+  AttendanceRecord,
+  IntegrityFlag,
+  IntegrityTone,
+  PunchState,
+  ShiftSchedule,
+  TodayAttendance,
+} from '../models/workpulse'
 
-export const calculateIntegrityScore = (attendance: TodayAttendance) => {
-  if (attendance.state === 'clocked-out') {
-    return 96
-  }
+const lateGraceMinutes = 5
+const shortShiftHours = 6
 
-  if (attendance.state === 'clocked-in') {
-    return 84
-  }
-
-  return 72
+const scorePenaltyByTone: Record<IntegrityTone, number> = {
+  good: 0,
+  warning: 12,
+  danger: 24,
 }
 
-export const evaluateAttendanceIntegrity = (attendance: TodayAttendance) => {
+const parseTimeToMinutes = (time: string | null) => {
+  if (!time) {
+    return null
+  }
+
+  const match = time.match(/^(\d{1,2}):(\d{2})\s?(AM|PM)$/i)
+
+  if (!match) {
+    return null
+  }
+
+  const [, rawHour, rawMinutes, rawPeriod] = match
+  const hour = Number(rawHour)
+  const minutes = Number(rawMinutes)
+  const period = rawPeriod.toUpperCase()
+  const normalizedHour = hour === 12 ? 0 : hour
+  const hourOffset = period === 'PM' ? 12 : 0
+
+  return (normalizedHour + hourOffset) * 60 + minutes
+}
+
+const buildFlag = (
+  ruleCode: string,
+  label: string,
+  detail: string,
+  tone: IntegrityTone,
+): IntegrityFlag => ({
+  id: ruleCode,
+  label,
+  detail,
+  tone,
+  ruleCode,
+})
+
+export const calculateScoreFromFlags = (flags: IntegrityFlag[]) => {
+  const score = flags.reduce((total, flag) => total - scorePenaltyByTone[flag.tone], 100)
+
+  return Math.max(score, 40)
+}
+
+export const evaluateTodayAttendance = (
+  attendance: TodayAttendance,
+  shift: Pick<ShiftSchedule, 'startTime' | 'endTime'>,
+) => {
   if (attendance.state === 'not-started') {
-    return [
-      {
-        id: 'ready-for-first-punch',
-        label: 'Ready for first punch',
-        detail: 'No attendance record has been started for today.',
-        tone: 'warning',
-      },
-    ] as const
+    const flags = [
+      buildFlag(
+        'NO_PUNCH_STARTED',
+        'Ready for first punch',
+        'No attendance record has been started for today.',
+        'warning',
+      ),
+    ]
+
+    return { flags, score: calculateScoreFromFlags(flags) }
+  }
+
+  const flags: IntegrityFlag[] = []
+  const clockInMinutes = parseTimeToMinutes(attendance.clockIn)
+  const shiftStartMinutes = parseTimeToMinutes(shift.startTime)
+
+  if (
+    clockInMinutes !== null &&
+    shiftStartMinutes !== null &&
+    clockInMinutes > shiftStartMinutes + lateGraceMinutes
+  ) {
+    flags.push(
+      buildFlag(
+        'LATE_CLOCK_IN',
+        'Late clock-in',
+        `Clock-in is more than ${lateGraceMinutes} minutes after the scheduled start.`,
+        'warning',
+      ),
+    )
+  } else {
+    flags.push(
+      buildFlag('ON_TIME_CLOCK_IN', 'On-time clock-in', 'Clock-in is within the scheduled grace period.', 'good'),
+    )
   }
 
   if (attendance.state === 'clocked-in') {
-    return [
-      {
-        id: 'active-shift',
-        label: 'Active shift',
-        detail: `Clocked in at ${attendance.clockIn}. Clock-out is still pending.`,
-        tone: 'good',
-      },
-      {
-        id: 'missing-clock-out-watch',
-        label: 'Missing clock-out watch',
-        detail: 'Record will need review if no clock-out is captured by shift end.',
-        tone: 'warning',
-      },
-    ] as const
+    flags.push(
+      buildFlag(
+        'CLOCK_OUT_PENDING',
+        'Clock-out pending',
+        `Clocked in at ${attendance.clockIn}. Record stays open until time out.`,
+        'warning',
+      ),
+    )
+
+    return { flags, score: calculateScoreFromFlags(flags) }
   }
 
-  return [
+  const clockOutMinutes = parseTimeToMinutes(attendance.clockOut)
+
+  if (clockInMinutes !== null && clockOutMinutes !== null) {
+    const hoursWorked = (clockOutMinutes - clockInMinutes) / 60
+
+    if (hoursWorked < shortShiftHours) {
+      flags.push(
+        buildFlag(
+          'SHORT_SHIFT',
+          'Short shift',
+          `Worked ${hoursWorked.toFixed(1)} hours, below the ${shortShiftHours}-hour review threshold.`,
+          'danger',
+        ),
+      )
+    } else {
+      flags.push(
+        buildFlag('SHIFT_DURATION_OK', 'Shift duration looks normal', 'Worked hours meet the review threshold.', 'good'),
+      )
+    }
+  }
+
+  flags.push(buildFlag('COMPLETE_RECORD', 'Completed record', 'Clock-in and clock-out were captured.', 'good'))
+
+  return { flags, score: calculateScoreFromFlags(flags) }
+}
+
+export const evaluateAttendanceRecord = (
+  record: AttendanceRecord,
+  shift: Pick<ShiftSchedule, 'startTime' | 'endTime'>,
+) => {
+  if (!record.clockIn) {
+    return [
+      buildFlag('MISSING_CLOCK_IN', 'Missing clock-in', 'Attendance record has no clock-in time.', 'danger'),
+    ]
+  }
+
+  if (!record.clockOut) {
+    return [
+      buildFlag('MISSING_CLOCK_OUT', 'Missing clock-out', 'Attendance record has no clock-out time.', 'warning'),
+    ]
+  }
+
+  return evaluateTodayAttendance(
     {
-      id: 'completed-record',
-      label: 'Completed record',
-      detail: 'Clock-in and clock-out were captured for today.',
-      tone: 'good',
+      state: 'clocked-out',
+      clockIn: record.clockIn,
+      clockOut: record.clockOut,
     },
-    {
-      id: 'no-review-required',
-      label: 'No review required',
-      detail: 'No duplicate punch or short-shift pattern detected.',
-      tone: 'good',
-    },
-  ] as const
+    shift,
+  ).flags.filter((flag) => flag.tone !== 'good')
 }
 
 export const getPunchActionLabel = (state: PunchState) => {
