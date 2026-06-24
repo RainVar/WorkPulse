@@ -108,6 +108,8 @@ Keep the first version focused on:
 - Shift Schedules
 - Attendance Integrity Flags
 
+See `docs/dataverse-schema.md` for the planned table columns, relationships, and integration notes.
+
 ## Portfolio Positioning
 
 This project is meant to be a professional sample, not just a demo. The final result should look like a real internal tool a company would actually use.
