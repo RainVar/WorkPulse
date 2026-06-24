@@ -1,5 +1,13 @@
 import { useState } from 'react'
-import { adminStats, attendanceHistory, currentEmployee, todayShift } from './data/mockWorkpulseData'
+import {
+  adminStats,
+  attendanceHistory,
+  currentEmployee,
+  leaveRequests,
+  reviewQueue,
+  todayShift,
+  upcomingShifts,
+} from './data/mockWorkpulseData'
 import { initialTodayAttendance, punchAttendance } from './services/attendanceService'
 import {
   calculateIntegrityScore,
@@ -34,7 +42,9 @@ function App() {
         <nav className="nav-list">
           <a className="active" href="#today">Today</a>
           <a href="#history">History</a>
-          <a href="#admin">Admin</a>
+          <a href="#leave">Leave</a>
+          <a href="#review">Review</a>
+          <a href="#schedule">Schedule</a>
         </nav>
       </aside>
 
@@ -157,6 +167,78 @@ function App() {
                   <small>{stat.label}</small>
                   <strong>{stat.value}</strong>
                   <span>{stat.trend}</span>
+                </div>
+              ))}
+            </div>
+          </article>
+        </section>
+
+        <section className="feature-grid">
+          <article className="feature-panel" id="leave">
+            <div className="panel-heading">
+              <div>
+                <p className="eyebrow">Leave workspace</p>
+                <h3>Requests</h3>
+              </div>
+              <button className="secondary-button" type="button">New Request</button>
+            </div>
+
+            <div className="work-list">
+              {leaveRequests.map((request) => (
+                <div className="work-row" key={request.id}>
+                  <div>
+                    <strong>{request.employeeName}</strong>
+                    <span>
+                      {request.leaveType} · {request.startDate} to {request.endDate}
+                    </span>
+                  </div>
+                  <span>{request.reason}</span>
+                  <span className={`badge ${request.status === 'approved' ? 'good' : 'warning'}`}>
+                    {request.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="feature-panel" id="review">
+            <div className="panel-heading">
+              <div>
+                <p className="eyebrow">Admin review</p>
+                <h3>Integrity queue</h3>
+              </div>
+            </div>
+
+            <div className="work-list">
+              {reviewQueue.map((item) => (
+                <div className="work-row" key={item.id}>
+                  <div>
+                    <strong>{item.employeeName}</strong>
+                    <span>{item.issue}</span>
+                  </div>
+                  <span>{item.date}</span>
+                  <span className={`badge ${item.severity}`}>{item.status}</span>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="feature-panel schedule-panel" id="schedule">
+            <div className="panel-heading">
+              <div>
+                <p className="eyebrow">Shift planning</p>
+                <h3>Upcoming shifts</h3>
+              </div>
+            </div>
+
+            <div className="schedule-strip">
+              {upcomingShifts.map((shift) => (
+                <div className="shift-card" key={shift.id}>
+                  <small>{shift.id === todayShift.id ? formatToday() : shift.date}</small>
+                  <strong>
+                    {shift.startTime} - {shift.endTime}
+                  </strong>
+                  <span>{currentEmployee.department}</span>
                 </div>
               ))}
             </div>

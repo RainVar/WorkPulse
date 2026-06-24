@@ -32,10 +32,21 @@ export type AttendanceRecord = {
 export type LeaveRequest = {
   id: string
   employeeId: string
+  employeeName: string
   leaveType: string
   startDate: string
   endDate: string
   status: 'pending' | 'approved' | 'rejected'
+  reason: string
+}
+
+export type ReviewItem = {
+  id: string
+  employeeName: string
+  issue: string
+  date: string
+  severity: IntegrityTone
+  status: 'open' | 'in-review' | 'resolved'
 }
 
 export type IntegrityFlag = {

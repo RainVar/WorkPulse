@@ -1,4 +1,11 @@
-import type { AdminStat, AttendanceRecord, Employee, LeaveRequest, ShiftSchedule } from '../models/workpulse'
+import type {
+  AdminStat,
+  AttendanceRecord,
+  Employee,
+  LeaveRequest,
+  ReviewItem,
+  ShiftSchedule,
+} from '../models/workpulse'
 
 export const currentEmployee: Employee = {
   id: 'emp-peter-abangan',
@@ -15,6 +22,24 @@ export const todayShift: ShiftSchedule = {
   startTime: '9:00 AM',
   endTime: '5:00 PM',
 }
+
+export const upcomingShifts: ShiftSchedule[] = [
+  todayShift,
+  {
+    id: 'shift-jun-26',
+    employeeId: currentEmployee.id,
+    date: 'Jun 26',
+    startTime: '9:00 AM',
+    endTime: '5:00 PM',
+  },
+  {
+    id: 'shift-jun-27',
+    employeeId: currentEmployee.id,
+    date: 'Jun 27',
+    startTime: '10:00 AM',
+    endTime: '6:00 PM',
+  },
+]
 
 export const attendanceHistory: AttendanceRecord[] = [
   {
@@ -53,10 +78,59 @@ export const leaveRequests: LeaveRequest[] = [
   {
     id: 'leave-001',
     employeeId: currentEmployee.id,
+    employeeName: currentEmployee.name,
     leaveType: 'Vacation',
     startDate: 'Jul 3',
     endDate: 'Jul 5',
     status: 'pending',
+    reason: 'Family travel',
+  },
+  {
+    id: 'leave-002',
+    employeeId: 'emp-maria-santos',
+    employeeName: 'Maria Santos',
+    leaveType: 'Sick leave',
+    startDate: 'Jun 28',
+    endDate: 'Jun 28',
+    status: 'approved',
+    reason: 'Medical appointment',
+  },
+  {
+    id: 'leave-003',
+    employeeId: 'emp-jordan-lee',
+    employeeName: 'Jordan Lee',
+    leaveType: 'Personal',
+    startDate: 'Jul 1',
+    endDate: 'Jul 1',
+    status: 'pending',
+    reason: 'Government document renewal',
+  },
+]
+
+export const reviewQueue: ReviewItem[] = [
+  {
+    id: 'review-001',
+    employeeName: 'Nina Cruz',
+    issue: 'Missed clock-out',
+    date: 'Today',
+    severity: 'warning',
+    status: 'open',
+  },
+  {
+    id: 'review-002',
+    employeeName: 'Leo Martin',
+    issue: 'Short shift below 6 hours',
+    date: 'Jun 24',
+    severity: 'danger',
+    status: 'in-review',
+  },
+  {
+    id: 'review-003',
+    employeeName: 'Peter Abangan',
+    issue: 'Late arrival pattern',
+    date: 'Jun 23',
+    severity: 'warning',
+    status: 'open',
   },
 ]
 
