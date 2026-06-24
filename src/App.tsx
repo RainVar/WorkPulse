@@ -1,133 +1,24 @@
 import { useState } from 'react'
+import { adminStats, attendanceHistory, currentEmployee, todayShift } from './data/mockWorkpulseData'
+import { initialTodayAttendance, punchAttendance } from './services/attendanceService'
+import {
+  calculateIntegrityScore,
+  evaluateAttendanceIntegrity,
+  getPunchActionLabel,
+} from './services/integrityRules'
+import { formatHours, formatToday } from './utils/dateFormat'
 import './App.css'
 
-type PunchState = 'not-started' | 'clocked-in' | 'clocked-out'
-type IntegrityTone = 'good' | 'warning' | 'danger'
-
-type AttendanceRecord = {
-  date: string
-  clockIn: string
-  clockOut: string
-  hours: string
-  status: string
-  tone: IntegrityTone
-}
-
-type IntegrityFlag = {
-  label: string
-  detail: string
-  tone: IntegrityTone
-}
-
-const attendanceHistory: AttendanceRecord[] = [
-  {
-    date: 'Jun 24',
-    clockIn: '8:57 AM',
-    clockOut: '5:34 PM',
-    hours: '8h 37m',
-    status: 'On time',
-    tone: 'good',
-  },
-  {
-    date: 'Jun 23',
-    clockIn: '9:18 AM',
-    clockOut: '5:10 PM',
-    hours: '7h 52m',
-    status: 'Late',
-    tone: 'warning',
-  },
-  {
-    date: 'Jun 22',
-    clockIn: '9:01 AM',
-    clockOut: '2:46 PM',
-    hours: '5h 45m',
-    status: 'Short shift',
-    tone: 'danger',
-  },
-]
-
-const adminStats = [
-  { label: 'Present today', value: '42', trend: '+6 from yesterday' },
-  { label: 'Late arrivals', value: '5', trend: '2 need review' },
-  { label: 'Pending leave', value: '8', trend: '3 urgent' },
-  { label: 'Integrity alerts', value: '4', trend: '1 high priority' },
-]
-
-const formatTime = (date: Date) =>
-  date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-
-function getIntegrityFlags(state: PunchState, clockIn: string | null): IntegrityFlag[] {
-  if (state === 'not-started') {
-    return [
-      {
-        label: 'Ready for first punch',
-        detail: 'No attendance record has been started for today.',
-        tone: 'warning',
-      },
-    ]
-  }
-
-  if (state === 'clocked-in') {
-    return [
-      {
-        label: 'Active shift',
-        detail: `Clocked in at ${clockIn}. Clock-out is still pending.`,
-        tone: 'good',
-      },
-      {
-        label: 'Missing clock-out watch',
-        detail: 'Record will need review if no clock-out is captured by shift end.',
-        tone: 'warning',
-      },
-    ]
-  }
-
-  return [
-    {
-      label: 'Completed record',
-      detail: 'Clock-in and clock-out were captured for today.',
-      tone: 'good',
-    },
-    {
-      label: 'No review required',
-      detail: 'No duplicate punch or short-shift pattern detected.',
-      tone: 'good',
-    },
-  ]
-}
-
 function App() {
-  const [punchState, setPunchState] = useState<PunchState>('not-started')
-  const [clockInTime, setClockInTime] = useState<string | null>(null)
-  const [clockOutTime, setClockOutTime] = useState<string | null>(null)
+  const [todayAttendance, setTodayAttendance] = useState(initialTodayAttendance)
 
-  const integrityFlags = getIntegrityFlags(punchState, clockInTime)
-  const integrityScore = punchState === 'clocked-out' ? 96 : punchState === 'clocked-in' ? 84 : 72
-  const today = new Date().toLocaleDateString([], {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  })
+  const integrityFlags = evaluateAttendanceIntegrity(todayAttendance)
+  const integrityScore = calculateIntegrityScore(todayAttendance)
+  const actionLabel = getPunchActionLabel(todayAttendance.state)
 
   const handlePunch = () => {
-    if (punchState === 'not-started') {
-      setClockInTime(formatTime(new Date()))
-      setPunchState('clocked-in')
-      return
-    }
-
-    if (punchState === 'clocked-in') {
-      setClockOutTime(formatTime(new Date()))
-      setPunchState('clocked-out')
-    }
+    setTodayAttendance((attendance) => punchAttendance(attendance))
   }
-
-  const actionLabel =
-    punchState === 'not-started'
-      ? 'Time In'
-      : punchState === 'clocked-in'
-        ? 'Time Out'
-        : 'Shift Complete'
 
   return (
     <main className="app-shell">
@@ -154,10 +45,10 @@ function App() {
             <h2>Attendance command center</h2>
           </div>
           <div className="employee-chip" aria-label="Signed in employee">
-            <span>PA</span>
+            <span>{currentEmployee.initials}</span>
             <div>
-              <strong>Peter Abangan</strong>
-              <small>Product Operations</small>
+              <strong>{currentEmployee.name}</strong>
+              <small>{currentEmployee.department}</small>
             </div>
           </div>
         </header>
@@ -166,26 +57,28 @@ function App() {
           <article className="attendance-panel">
             <div className="panel-heading">
               <div>
-                <p className="eyebrow">{today}</p>
+                <p className="eyebrow">{formatToday()}</p>
                 <h3>Today&apos;s shift</h3>
               </div>
-              <span className={`status-pill ${punchState}`}>{actionLabel}</span>
+              <span className={`status-pill ${todayAttendance.state}`}>{actionLabel}</span>
             </div>
 
             <div className="shift-summary">
               <div>
                 <small>Scheduled shift</small>
-                <strong>9:00 AM - 5:00 PM</strong>
+                <strong>
+                  {todayShift.startTime} - {todayShift.endTime}
+                </strong>
               </div>
               <div>
                 <small>Team</small>
-                <strong>Operations</strong>
+                <strong>{currentEmployee.department}</strong>
               </div>
             </div>
 
             <button
               className="punch-button"
-              disabled={punchState === 'clocked-out'}
+              disabled={todayAttendance.state === 'clocked-out'}
               onClick={handlePunch}
               type="button"
             >
@@ -195,11 +88,11 @@ function App() {
             <div className="time-grid">
               <div>
                 <small>Time in</small>
-                <strong>{clockInTime ?? '--:--'}</strong>
+                <strong>{todayAttendance.clockIn ?? '--:--'}</strong>
               </div>
               <div>
                 <small>Time out</small>
-                <strong>{clockOutTime ?? '--:--'}</strong>
+                <strong>{todayAttendance.clockOut ?? '--:--'}</strong>
               </div>
             </div>
           </article>
@@ -219,7 +112,7 @@ function App() {
 
             <div className="flag-list">
               {integrityFlags.map((flag) => (
-                <div className={`flag ${flag.tone}`} key={flag.label}>
+                <div className={`flag ${flag.tone}`} key={flag.id}>
                   <strong>{flag.label}</strong>
                   <span>{flag.detail}</span>
                 </div>
@@ -239,11 +132,11 @@ function App() {
 
             <div className="record-list">
               {attendanceHistory.map((record) => (
-                <div className="record-row" key={record.date}>
+                <div className="record-row" key={record.id}>
                   <strong>{record.date}</strong>
-                  <span>{record.clockIn}</span>
-                  <span>{record.clockOut}</span>
-                  <span>{record.hours}</span>
+                  <span>{record.clockIn ?? '--:--'}</span>
+                  <span>{record.clockOut ?? '--:--'}</span>
+                  <span>{formatHours(record.hoursWorked)}</span>
                   <span className={`badge ${record.tone}`}>{record.status}</span>
                 </div>
               ))}
